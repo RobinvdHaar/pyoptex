@@ -24,6 +24,7 @@ from .fractional_factorial import fractional_factorial
 from .utils import (
     WHOLE_PLOT_COLUMN,
     _assert_no_categorical_center,
+    _assert_no_mixture,
     _center_points,
     _levels,
     _to_dataframe,
@@ -44,6 +45,7 @@ def _validate_split_plot_factors(wp_factors, sp_factors):
     assert len(sp_factors) > 0, "At least one subplot factor is required"
     factors = list(wp_factors) + list(sp_factors)
     _validate_factors(factors)
+    _assert_no_mixture(factors, "fractional factorial split-plot design")
     names = [str(f.name) for f in factors]
     assert len(set(names)) == len(names), f"The factor names must be distinct (got {names})"
     assert WHOLE_PLOT_COLUMN not in names, f"A factor cannot be named '{WHOLE_PLOT_COLUMN}' in a split-plot design"
@@ -324,11 +326,12 @@ def split_plot_central_composite(
     assert len(sp_factors) > 0, "At least one subplot factor is required"
     factors = list(wp_factors) + list(sp_factors)
     _validate_factors(factors)
+    _assert_no_mixture(factors, "split-plot CCD")
     names = [str(f.name) for f in factors]
     assert len(set(names)) == len(names), f"The factor names must be distinct (got {names})"
     assert WHOLE_PLOT_COLUMN not in names, f"A factor cannot be named '{WHOLE_PLOT_COLUMN}' in a split-plot design"
     for f in factors:
-        assert f.is_continuous and not f.is_mixture, f"Factor {f.name} must be continuous for a CCD"
+        assert f.is_continuous, f"Factor {f.name} must be continuous for a CCD"
 
     w, k = len(wp_factors), len(sp_factors)
     assert 1 <= w <= 3 and 1 <= k <= 4, (

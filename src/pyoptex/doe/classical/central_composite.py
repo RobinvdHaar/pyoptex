@@ -348,6 +348,7 @@ def add_axial_block(
     """
     assert isinstance(Y, pd.DataFrame), "Y must be a DataFrame"
     _validate_factors(factors)
+    _assert_no_mixture(factors, "CCD")
     k = len(factors)
     assert k >= 2, f"A central composite design requires at least 2 factors (got {k})"
     assert alpha != "inscribed", "alpha='inscribed' would rescale the existing runs; it cannot be added afterwards"
@@ -355,7 +356,7 @@ def add_axial_block(
     # Coded design: each factor's two levels at -1 and +1
     mid, half, coded = [], [], []
     for f in factors:
-        assert f.is_continuous and not f.is_mixture, f"Factor {f.name} must be continuous for a CCD"
+        assert f.is_continuous, f"Factor {f.name} must be continuous for a CCD"
         lv = _levels(f, 2)
         assert len(lv) == 2, f"Factor {f.name} must have two levels (has {len(lv)})"
         mid.append((lv.min() + lv.max()) / 2)

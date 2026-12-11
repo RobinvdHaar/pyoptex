@@ -386,6 +386,7 @@ def choose_orthogonal_array(factors: Sequence[Factor]) -> tuple[str, list[int]]:
         The (1-based) column of every factor.
     """
     _validate_factors(factors)
+    _assert_no_mixture(factors, "Taguchi array")
     needed = [len(_levels(f, 2)) for f in factors]
     counts = {lv: needed.count(lv) for lv in set(needed)}
 

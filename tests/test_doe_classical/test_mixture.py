@@ -7,8 +7,10 @@ import pytest
 
 from pyoptex.doe.classical import (
     Factor,
+    add_axial_block,
     box_behnken,
     central_composite,
+    choose_orthogonal_array,
     definitive_screening,
     doehlert,
     extreme_vertices,
@@ -16,6 +18,8 @@ from pyoptex.doe.classical import (
     full_factorial,
     simplex_centroid,
     simplex_lattice,
+    split_plot_central_composite,
+    split_plot_fractional_factorial,
 )
 
 
@@ -241,6 +245,12 @@ def test_unchanged_without_bounds_and_augment():
         central_composite,
         definitive_screening,
         doehlert,
+        lambda f: add_axial_block(
+            pd.DataFrame(list(product([0.0, 1.0], [-1.0, 1.0], [-1.0, 1.0])), columns=["A", "B", "C"]), f
+        ),
+        lambda f: split_plot_fractional_factorial(f[:1], f[1:], n_runs=8, n_whole_plots=2),
+        lambda f: split_plot_central_composite(f[:1], f[1:]),
+        choose_orthogonal_array,
     ],
     ids=[
         "full_factorial",
@@ -249,10 +259,14 @@ def test_unchanged_without_bounds_and_augment():
         "central_composite",
         "definitive_screening",
         "doehlert",
+        "add_axial_block",
+        "split_plot_fractional_factorial",
+        "split_plot_central_composite",
+        "choose_orthogonal_array",
     ],
 )
 def test_mixture_factor_raises_in_non_mixture_design(design):
-    """Factorial-type and response surface designs ignore that the components sum to 1."""
+    """Factorial-type, response surface, split-plot and Taguchi designs ignore that the components sum to 1."""
     factors = [Factor("A", type="mixture"), Factor("B"), Factor("C")]
     with pytest.raises(AssertionError, match=r"Mixture factor A cannot be used.*simplex_lattice, simplex_centroid"):
         design(factors)
