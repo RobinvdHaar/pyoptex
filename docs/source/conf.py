@@ -54,6 +54,10 @@ intersphinx_disabled_domains = ["std"]
 
 templates_path = ["_templates"]
 
+# Document what a module lists in __all__, imported members included. pyoptex.doe.classical
+# re-exports its designs from submodules of the same name, which would otherwise hide them.
+autosummary_ignore_module_all = False
+
 # -- Options for HTML output
 
 html_theme = "sphinx_rtd_theme"
@@ -79,15 +83,20 @@ def linkcode_resolve(domain, info):
 
     # Retrieve start and end line
     start_line, end_line = None, None
-    mod = importlib.import_module(info["module"])
+    module = info["module"]
+    mod = importlib.import_module(module)
     try:
         # Retrieve the object dynamically
         if "." in info["fullname"]:
             objname, attrname = info["fullname"].split(".")
             obj = getattr(mod, objname)
+            module = getattr(obj, "__module__", None) or module
             obj = getattr(obj, attrname)
         else:
             obj = getattr(mod, info["fullname"])
+
+        # A re-exported object lives in the module that defines it (a property in that of its class)
+        module = getattr(obj, "__module__", None) or module
 
         try:
             # Try to get the source code
@@ -99,8 +108,12 @@ def linkcode_resolve(domain, info):
     except (AttributeError, OSError):
         print(f"Unable to load: {info}")
 
+    # Code from other packages, such as methods inherited from scikit-learn, is not in this repository
+    if not str(module).startswith("pyoptex"):
+        return None
+
     # Create URL-encoded filename
-    filename = quote(str(info["module"]).replace(".", "/"))
+    filename = quote(str(module).replace(".", "/"))
 
     # Create the anchor
     anchor = "" if start_line is None else f"#L{start_line}-L{end_line}"

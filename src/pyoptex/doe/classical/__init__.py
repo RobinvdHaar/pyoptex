@@ -21,8 +21,8 @@ resolution and aliasing. This applies to all two-level designs
 designs, split-plot designs, ...), and so also to their foldovers.
 """
 
-# ruff: noqa: F401
 from ...utils.factor import Factor
+from . import evaluate
 from .box_behnken import box_behnken
 from .central_composite import add_axial_block, central_composite
 from .definitive_screening import definitive_screening
@@ -45,3 +45,38 @@ from .split_plot import (
 from .supersaturated import supersaturated
 from .taguchi import choose_orthogonal_array, crossed_array, taguchi
 from .utils import WHOLE_PLOT_COLUMN, randomize
+
+__all__ = [
+    "WHOLE_PLOT_COLUMN",
+    "Factor",
+    "add_axial_block",
+    "box_behnken",
+    "central_composite",
+    "choose_orthogonal_array",
+    "crossed_array",
+    "definitive_screening",
+    "doehlert",
+    "evaluate",
+    "extreme_vertices",
+    "foldover",
+    "fractional_factorial",
+    "full_factorial",
+    "gray_code_order",
+    "halton",
+    "latin_hypercube",
+    "latin_square",
+    "level_changes",
+    "min_aberration_generators",
+    "min_aberration_split_plot_generators",
+    "minimum_point",
+    "plackett_burman",
+    "randomize",
+    "simplex_centroid",
+    "simplex_lattice",
+    "sobol",
+    "split_plot_central_composite",
+    "split_plot_fractional_factorial",
+    "supersaturated",
+    "taguchi",
+    "uniform",
+]
