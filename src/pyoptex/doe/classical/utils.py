@@ -2,6 +2,7 @@
 Shared helpers for classical design generation.
 """
 
+from collections.abc import Sequence
 from itertools import combinations, product
 from math import comb
 
@@ -189,6 +190,22 @@ def _assert_no_categorical_center(factors, n_center, design_name):
             )
 
 
+def _assert_no_mixture(factors, design_name):
+    """Mixture components must sum to 1, which factorial-type and response surface designs ignore."""
+    for f in factors:
+        assert not f.is_mixture, (
+            f"Mixture factor {f.name} cannot be used in a {design_name}: mixture components must sum to 1; "
+            f"use simplex_lattice, simplex_centroid or an optimal mixture design"
+        )
+
+
+def _assert_no_block_name(factors):
+    """A blocked design adds the column 'Block', so no factor can have that name."""
+    assert all(str(f.name) != BLOCK_COLUMN for f in factors), (
+        f"A factor cannot be named '{BLOCK_COLUMN}' in a blocked design"
+    )
+
+
 def _validate_space_filling_factors(factors, design_name):
     """Space-filling designs require continuous, non-mixture factors."""
     _validate_factors(factors)
@@ -326,9 +343,7 @@ def _blocked_dataframe(design, labels, center, factors, confounded=None):
     *center* runs. The effects confounded with blocks, if given, are stored
     as lists of factor names in ``Y.attrs['confounded_with_blocks']``.
     """
-    assert all(str(f.name) != BLOCK_COLUMN for f in factors), (
-        f"A factor cannot be named '{BLOCK_COLUMN}' in a blocked design"
-    )
+    _assert_no_block_name(factors)
     parts, blocks = [], []
     for b in range(int(labels.max()) + 1):
         runs = np.vstack([design[labels == b], center])
@@ -341,7 +356,9 @@ def _blocked_dataframe(design, labels, center, factors, confounded=None):
     return Y
 
 
-def randomize(Y, block_column=BLOCK_COLUMN, shuffle_blocks=False):
+def randomize(
+    Y: pd.DataFrame, block_column: str | Sequence[str] | None = BLOCK_COLUMN, shuffle_blocks: bool = False
+) -> pd.DataFrame:
     """
     Randomize the run order of a design.
 

@@ -2,13 +2,17 @@
 Module for fractional factorial design generation (L^(k-p)).
 """
 
+from collections.abc import Mapping, Sequence
 from itertools import product
 
 import numpy as np
+import pandas as pd
 
+from ...utils.factor import Factor
 from ._min_aberration import _MA_GENERATORS
 from .utils import (
     _assert_no_categorical_center,
+    _assert_no_mixture,
     _block_scheme,
     _blocked_dataframe,
     _center_points,
@@ -31,7 +35,7 @@ def _parse_generator(gen_name, defining):
     leading ``"-"`` gives coefficient -1: ``["-A", "B"]`` is ``{"A": -1, "B": 1}``.
     """
     assert len(defining) > 0, f"Generator for '{gen_name}' must reference at least one base factor"
-    if isinstance(defining, dict):
+    if isinstance(defining, Mapping):
         coefs = {}
         for name, c in defining.items():
             assert isinstance(c, (int, np.integer)), (
@@ -67,7 +71,9 @@ def _alias_key(coefs, L):
     return (L, tuple((n, coefs[n] * inv % L) for n in names))
 
 
-def min_aberration_generators(factors, n_runs=None, resolution=None):
+def min_aberration_generators(
+    factors: Sequence[Factor], n_runs: int | None = None, resolution: int | None = None
+) -> dict[str, list[str]]:
     """
     Generators of the minimum aberration two-level fractional factorial.
 
@@ -116,12 +122,14 @@ def min_aberration_generators(factors, n_runs=None, resolution=None):
 
     # Available designs for k factors: (n_runs, resolution, generators), plus the
     # full factorial when it is within the catalogue's range of up to 128 runs
-    available = [(n, res, gens) for (kk, n), (res, gens) in _MA_GENERATORS.items() if kk == k]
+    available: list[tuple[int, float, list[tuple[int, ...]]]] = [
+        (n, res, gens) for (kk, n), (res, gens) in _MA_GENERATORS.items() if kk == k
+    ]
     if 2**k <= 128:
         available.append((2**k, np.inf, []))
     available.sort(key=lambda d: d[0])
 
-    if n_runs is not None:
+    if resolution is None:
         match = [d for d in available if d[0] == n_runs]
         assert len(match) > 0, (
             f"No catalogued fractional factorial for {k} factors in {n_runs} runs; "
@@ -140,7 +148,13 @@ def min_aberration_generators(factors, n_runs=None, resolution=None):
     return {names[p + i]: [names[j] for j in gen] for i, gen in enumerate(gens)}
 
 
-def fractional_factorial(factors, generators, n_levels=2, n_center=0, n_blocks=1):
+def fractional_factorial(
+    factors: Sequence[Factor],
+    generators: Mapping[str, Sequence[str] | Mapping[str, int]],
+    n_levels: int = 2,
+    n_center: int = 0,
+    n_blocks: int = 1,
+) -> pd.DataFrame:
     """
     Generate a regular fractional factorial design.
 
@@ -170,10 +184,13 @@ def fractional_factorial(factors, generators, n_levels=2, n_center=0, n_blocks=1
     Categorical factors use ``len(levels)`` levels.
 
     For two-level factors with explicit levels, the levels are taken in
-    the order given: the first is the low (-1) level and the second the
-    high (+1) level.  Listing them high-first (e.g. ``levels=[20, 10]``)
-    therefore gives the other half of a fraction (e.g. D = -ABC instead
-    of D = ABC): a valid design with the same resolution.
+    the order given: the first is coded -1 and the second +1.  Listing a
+    factor's levels high-first (e.g. ``levels=[20, 10]``) therefore flips
+    the sign of its column.  For a generator such as ``D = ABC``, count
+    the factors listed high-first among A, B, C and D: an odd count gives
+    the other half of the fraction (``D = -ABC`` in terms of the levels in
+    increasing order), an even count gives the same half.  Either way the
+    design has the same resolution and aliasing.
 
     Parameters
     ----------
@@ -213,6 +230,12 @@ def fractional_factorial(factors, generators, n_levels=2, n_center=0, n_blocks=1
         The fractional factorial design (denormalized).
     """
     _validate_factors(factors)
+    _assert_no_mixture(factors, "fractional factorial design")
+    for f in factors:
+        assert not str(f.name).startswith("-"), (
+            f"Factor name '{f.name}' starts with '-', which is ambiguous in the list form of generators, "
+            f"where a leading '-' gives a negative sign"
+        )
     name2idx = {str(f.name): i for i, f in enumerate(factors)}
     k = len(factors)
 
@@ -235,7 +258,7 @@ def fractional_factorial(factors, generators, n_levels=2, n_center=0, n_blocks=1
     for j, bname in enumerate(base_names):
         design_idx[:, name2idx[bname]] = base_design[:, j]
 
-    alias_keys = {}
+    alias_keys: dict[tuple[int, tuple], str] = {}
     for gen_name, defining in generators.items():
         gen_col = name2idx[gen_name]
         L = int(nlevels[gen_col])
@@ -277,12 +300,12 @@ def fractional_factorial(factors, generators, n_levels=2, n_center=0, n_blocks=1
             # corresponds to the index sum shifted by (m - 1), which restores the
             # correct sign for an even number of defining factors. Each negative
             # coefficient flips the sign once more.
-            col = sum(design_idx[:, name2idx[d]] for d in coefs)
+            col = sum((design_idx[:, name2idx[d]] for d in coefs), np.zeros(nruns, dtype=np.int64))
             col = (col + len(coefs) - 1) % 2
             if sum(c < 0 for c in coefs.values()) % 2 == 1:
                 col = 1 - col
         else:
-            col = sum(c * design_idx[:, name2idx[d]] for d, c in coefs.items()) % L
+            col = sum((c * design_idx[:, name2idx[d]] for d, c in coefs.items()), np.zeros(nruns, dtype=np.int64)) % L
         design_idx[:, gen_col] = col
 
     design = np.zeros((nruns, k), dtype=np.float64)

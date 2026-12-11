@@ -2,13 +2,16 @@
 Module for the fold-over of two-level designs.
 """
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
-from .utils import BLOCK_COLUMN, _validate_factors
+from ...utils.factor import Factor
+from .utils import BLOCK_COLUMN, _assert_no_block_name, _validate_factors
 
 
-def foldover(Y, factors, fold=None):
+def foldover(Y: pd.DataFrame, factors: Sequence[Factor], fold: Sequence[str] | None = None) -> pd.DataFrame:
     """
     Append the fold-over (mirror image) of a design.
 
@@ -33,9 +36,11 @@ def foldover(Y, factors, fold=None):
     Factors that are not switched are copied unchanged.
 
     The runs of the two stages form blocks: a ``'Block'`` column is added
-    with 1 for the original runs and 2 for the mirror image, or, if the
-    design already has blocks, the mirror runs get new block numbers
-    after the existing ones.  Other columns that are not factors (e.g. a
+    with 1 for the original runs and 2 for the mirror image.  If the
+    design already has *b* blocks, they are renumbered 1 to *b* for the
+    original runs (in sorted order of their labels) and *b* + 1 to 2 *b*
+    for the mirror image; labels 1 to *b* stay unchanged for the original
+    runs.  Other columns that are not factors (e.g. a
     measured response) are kept for the original runs and left empty
     for the mirror runs.
 
@@ -61,6 +66,7 @@ def foldover(Y, factors, fold=None):
     """
     assert isinstance(Y, pd.DataFrame), "Y must be a DataFrame"
     _validate_factors(factors)
+    _assert_no_block_name(factors)  # the foldover adds a Block column
     names = [str(f.name) for f in factors]
     for name in names:
         assert name in Y.columns, f"Factor {name} is not a column of the design"
@@ -89,9 +95,13 @@ def foldover(Y, factors, fold=None):
     mirror[other] = np.nan
 
     if BLOCK_COLUMN in Y.columns:
-        original_blocks = Y[BLOCK_COLUMN].to_numpy()
-        mirror[BLOCK_COLUMN] = original_blocks + original_blocks.max()
-        result = pd.concat([Y, mirror], ignore_index=True)
+        # Renumber the b blocks: 1..b for the original runs, b+1..2b for the mirror image
+        assert not Y[BLOCK_COLUMN].isna().any(), "The Block column has missing labels; every run must belong to a block"
+        codes, uniques = pd.factorize(Y[BLOCK_COLUMN], sort=True)
+        original = Y.copy()
+        original[BLOCK_COLUMN] = (codes + 1).astype(np.int64)
+        mirror[BLOCK_COLUMN] = (codes + 1 + len(uniques)).astype(np.int64)
+        result = pd.concat([original, mirror], ignore_index=True)
     else:
         result = pd.concat([Y, mirror], ignore_index=True)
         result[BLOCK_COLUMN] = np.repeat(np.array([1, 2], dtype=np.int64), len(Y))

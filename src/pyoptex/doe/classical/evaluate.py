@@ -15,12 +15,17 @@ directly:
 * ``average_prediction_variance = -Iopt``
 """
 
+from collections.abc import Callable, Mapping, Sequence
+
 import numpy as np
 import pandas as pd
+from scipy import stats
+from scipy.linalg.lapack import dpstrf
 
 from ...utils.design import encode_design
+from ...utils.factor import Factor
 from ..utils.init import init_single_unconstrained
-from ..utils.power import t_test_power
+from ..utils.power import _parse_sizes, _term_columns
 from .utils import _factor_encoding_params
 
 
@@ -67,6 +72,24 @@ def _in_region(Ynp, factors):
     return np.all(np.abs(Ynp[:, cont]) <= 1 + 1e-9, axis=1)
 
 
+def _is_estimable(X):
+    """
+    Whether the model is estimable: the model matrix X has full column rank, so X'X is invertible.
+
+    The numerical rank comes from the pivoted Cholesky decomposition of X'X (LAPACK ``dpstrf``),
+    which stops at the first pivot below the tolerance. The tolerance is the one of
+    ``np.linalg.matrix_rank`` (``max(n, p) * eps`` times the largest singular value), applied to X'X
+    with its largest diagonal element as the scale. This avoids an SVD, which crashed in OpenBLAS
+    on some CI runners for large model matrices.
+    """
+    n, p = X.shape
+    if n < p:
+        return False
+    XtX = X.T @ X
+    tol = max(n, p) * np.finfo(np.float64).eps * np.max(np.diag(XtX), initial=0.0)
+    return dpstrf(XtX, tol=tol)[2] == p
+
+
 def _prediction_variance(X, Xs):
     """Prediction variance ``f(x)' (X'X)^{-1} f(x)`` for every row of Xs."""
     return np.sum(Xs * np.linalg.solve(X.T @ X, Xs.T).T, axis=1)
@@ -75,15 +98,14 @@ def _prediction_variance(X, Xs):
 def _g_efficiency(X, Xs):
     """G-efficiency (%) from the model matrix X and region samples Xs, see :py:func:`g_efficiency`."""
     n, p = X.shape
-    if np.linalg.matrix_rank(X) < p:
+    if not _is_estimable(X):
         return 0.0
     return p / (n * np.max(_prediction_variance(X, Xs))) * 100.0
 
 
 def _average_prediction_variance(X, Xs):
     """Average prediction variance from X and region samples Xs, see :py:func:`average_prediction_variance`."""
-    p = X.shape[1]
-    if np.linalg.matrix_rank(X) < p:
+    if not _is_estimable(X):
         return np.inf
     moments = Xs.T @ Xs / Xs.shape[0]
     return float(np.trace(np.linalg.solve(X.T @ X, moments)))
@@ -92,17 +114,17 @@ def _average_prediction_variance(X, Xs):
 def _d_efficiency(X):
     """D-efficiency (%) from the model matrix X, see :py:func:`d_efficiency`."""
     n, p = X.shape
-    # Log-determinant avoids overflow / underflow of det(X'X), which grows like n^p.
-    sign, logdet = np.linalg.slogdet(X.T @ X)
-    if sign <= 0:
+    if not _is_estimable(X):
         return 0.0
+    # Log-determinant avoids overflow / underflow of det(X'X), which grows like n^p.
+    _, logdet = np.linalg.slogdet(X.T @ X)
     return float(np.exp(logdet / p)) / n * 100.0
 
 
 def _a_efficiency(X):
     """A-efficiency (%) from the model matrix X, see :py:func:`a_efficiency`."""
     n, p = X.shape
-    if np.linalg.matrix_rank(X) < p:
+    if not _is_estimable(X):
         return 0.0
 
     trace_val = np.trace(np.linalg.inv(X.T @ X))
@@ -112,7 +134,7 @@ def _a_efficiency(X):
 def _estimation_variance(X):
     """Parameter estimation variances from the model matrix X, see :py:func:`estimation_variance`."""
     p = X.shape[1]
-    if np.linalg.matrix_rank(X) < p:
+    if not _is_estimable(X):
         return np.full(p, np.inf)
 
     return np.diag(np.linalg.inv(X.T @ X))
@@ -141,7 +163,8 @@ def d_efficiency(Y, factors, Y2X):
     Returns
     -------
     d_eff : float
-        D-efficiency as a percentage (0-100+).
+        D-efficiency as a percentage (0-100+). Zero if the model is not
+        estimable.
     """
     return _d_efficiency(_prepare_X(Y, factors, Y2X))
 
@@ -227,29 +250,38 @@ def variance_inflation(Y, factors, Y2X):
     """
     X = _prepare_X(Y, factors, Y2X)
     ss = np.sum((X - X.mean(axis=0)) ** 2, axis=0)
-    constant = ss <= 1e-12 * X.shape[0]
+    constant = np.ptp(X, axis=0) == 0
     with np.errstate(invalid="ignore"):  # inf * 0 for constant columns of a rank-deficient model
         vif = _estimation_variance(X) * ss
     vif[constant] = np.nan
     return vif
 
 
-def power(Y, factors, Y2X, effect_size=1.0, alpha=0.05):
+def power(
+    Y: pd.DataFrame,
+    factors: Sequence[Factor],
+    Y2X: Callable[[np.ndarray], np.ndarray],
+    sizes: float | Sequence[float] | Mapping[str, float] | pd.Series = 1,
+    alpha: float = 0.05,
+) -> pd.DataFrame:
     """
-    Compute the power of the t-test of each model parameter.
+    Compute the power of the test of each term of the model (except the intercept).
 
-    The probability that the two-sided t-test at level *alpha* finds
-    parameter *j* significant when its true coefficient is *effect_size*
-    times the error standard deviation (all other coefficients
-    arbitrary).  The test statistic follows a noncentral t distribution
-    with ``n - p`` degrees of freedom and noncentrality
-    ``effect_size / sqrt((X'X)^{-1}_jj)``.
+    Every term is tested against the residual, with ``n - p`` degrees of freedom
+    (*n* runs, *p* model parameters). A term with several columns, such as a
+    categorical factor or its interactions, is tested with one F-test on all its columns.
+
+    The terms come from Y2X, as made by :py:func:`model2Y2X <pyoptex.utils.model.model2Y2X>`.
+    With a custom Y2X, every column of the model matrix is tested on its own (the
+    intercept column too), and the result's columns are the column indices, which can be renamed.
 
     The coefficients refer to the normalized factors (continuous factors
-    from -1 at ``min`` to +1 at ``max``), so for a main effect an
-    *effect_size* of 1 means the response changes by 2 standard
-    deviations from ``min`` to ``max``.  This is the convention of e.g.
-    JMP's design evaluation (anticipated coefficient 1, RMSE 1).
+    from -1 at ``min`` to +1 at ``max``), so for a main effect a size
+    of 1 means the response changes by 2 standard deviations from
+    ``min`` to ``max``.  This is the convention of e.g. JMP's design
+    evaluation (anticipated coefficient 1, RMSE 1).
+
+    Mixture factors are not supported yet.
 
     Parameters
     ----------
@@ -259,24 +291,45 @@ def power(Y, factors, Y2X, effect_size=1.0, alpha=0.05):
         The factor definitions.
     Y2X : callable
         Function converting the encoded design matrix to the model matrix.
-    effect_size : float or np.ndarray
-        Anticipated coefficient divided by the error standard deviation,
-        one value for all parameters or one per model column.
+    sizes : float, list(float), dict(str, float) or pd.Series
+        The size of the effect of each tested term, or of all of them: the coefficient
+        on the coded scale, in units of the residual standard deviation. The columns of
+        a term with several columns get it with alternating signs.
+        A dict or pd.Series is matched by name, a list by position.
     alpha : float
-        Significance level of the test.
+        The significance level.
 
     Returns
     -------
-    power : np.ndarray
-        1-D array with the power for every model column. ``np.nan`` when
-        there are no degrees of freedom left for the error (``n <= p``),
-        zero for parameters that are not estimable.
+    power : pd.DataFrame
+        The power, one row and one column per tested term.
+        NaN when no degrees of freedom are left for the residual (``n = p``),
+        and for every term when the model is not estimable (as the other metrics).
     """
+    assert 0 < alpha < 1, f"alpha must be between 0 and 1, but is {alpha}"
     X = _prepare_X(Y, factors, Y2X)
+    _, _, colstart = _factor_encoding_params(factors)
+    tests = _term_columns(factors, colstart, Y2X, X.shape[1])
+    names = [name for name, _ in tests]
+    size = _parse_sizes(sizes, names)
+    power = np.full(len(tests), np.nan)
+    if not _is_estimable(X):
+        return pd.DataFrame([power], columns=names)
+
+    # The F-test of each term against the residual, with n - p degrees of freedom
     n, p = X.shape
-    if n <= p:
-        return np.full(p, np.nan)
-    return t_test_power(_estimation_variance(X), n - p, effect_size, alpha)
+    df = n - p
+    if df == 0:
+        return pd.DataFrame([power], columns=names)
+    Phi = np.linalg.inv(X.T @ X)
+    for t, ((_, c), s) in enumerate(zip(tests, size, strict=True)):
+        k = len(c)
+        b = s * (-1.0) ** np.arange(k)
+        lam = b @ np.linalg.solve(Phi[np.ix_(c, c)], b)
+        critical = stats.f.ppf(1 - alpha, k, df)
+        # scipy's ncf.sf returns sf - 1 for a noncentrality of 0, so the central F is used there
+        power[t] = stats.f.sf(critical, k, df) if lam == 0 else stats.ncf.sf(critical, k, df, lam)
+    return pd.DataFrame([power], columns=names)
 
 
 def g_efficiency(Y, factors, Y2X, n_samples=10000):
@@ -385,7 +438,7 @@ def alias_matrix(Y, factors, Y2X_primary, Y2X_potential):
     """
     X1 = _prepare_X(Y, factors, Y2X_primary)
     X2 = _prepare_X(Y, factors, Y2X_potential)
-    if np.linalg.matrix_rank(X1) < X1.shape[1]:
+    if not _is_estimable(X1):
         return np.full((X1.shape[1], X2.shape[1]), np.nan)
 
     return np.linalg.solve(X1.T @ X1, X1.T @ X2)

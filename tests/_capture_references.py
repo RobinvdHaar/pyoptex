@@ -37,6 +37,7 @@ EXAMPLE_MAP = {
     "doe/quickstart/example_cost_optimal_codex.py": "doe_quickstart/cost_optimal_codex",
     "doe/quickstart/example_cost_optimal_codex_mp.py": "doe_quickstart/cost_optimal_codex_mp",
     "doe/cost_optimal/codex/example_codex.py": "doe_cost_optimal/codex",
+    "doe/cost_optimal/codex/example_coverage.py": "doe_cost_optimal/coverage",
     "doe/cost_optimal/codex/example_approx_omars.py": "doe_cost_optimal/approx_omars",
     "doe/cost_optimal/codex/example_asymmetric.py": "doe_cost_optimal/asymmetric",
     "doe/cost_optimal/codex/example_micro_pharma.py": "doe_cost_optimal/micro_pharma",
@@ -48,6 +49,7 @@ EXAMPLE_MAP = {
     "doe/fixed_structure/example_strip_plot_augment.py": "doe_fixed_structure/strip_plot_augment",
     "doe/fixed_structure/splitk_plot/example_splitk_augment.py": "doe_fixed_structure/splitk_augment",
     "doe/fixed_structure/splitk_plot/example_splitk_augment_split.py": "doe_fixed_structure/splitk_augment_split",
+    "doe/fixed_structure/splitk_plot/example_splitk_coverage.py": "doe_fixed_structure/splitk_coverage",
     "doe/fixed_structure/splitk_plot/example_splitk_fixed_factor.py": "doe_fixed_structure/splitk_fixed_factor",
     "doe/fixed_structure/splitk_plot/example_splitk_plot.py": "doe_fixed_structure/splitk_plot",
 }
@@ -69,23 +71,31 @@ def parse_checkpoints(stdout: str) -> dict:
 def run_example(script_rel: str) -> dict:
     script_path = EXAMPLES_ROOT / script_rel
     env = os.environ.copy()
-    # Add examples parent to PYTHONPATH so `from examples._log_checkpoint import ...` works
+    # UTF-8 output on every platform (the default on Windows is the ANSI code page; PYTHONIOENCODING
+    # too, since an inherited value would override UTF-8 mode for the standard streams)
+    env["PYTHONUTF8"] = "1"
+    env["PYTHONIOENCODING"] = "utf-8"
+    # Add examples/_no_show (whose sitecustomize makes plotly's fig.show() a no-op) and the
+    # examples parent to PYTHONPATH, so `from examples._log_checkpoint import ...` works
+    no_show = str(EXAMPLES_ROOT / "_no_show")
     workspace_root = str(EXAMPLES_ROOT.parent)
     existing = env.get("PYTHONPATH", "")
-    env["PYTHONPATH"] = f"{workspace_root}:{existing}" if existing else workspace_root
+    env["PYTHONPATH"] = os.pathsep.join(p for p in (no_show, workspace_root, existing) if p)
 
     print(f"  Running {script_rel} ...", end=" ", flush=True)
     result = subprocess.run(
         [sys.executable, str(script_path)],
         capture_output=True,
         text=True,
+        encoding="utf-8",
         timeout=600,
         env=env,
         cwd=str(script_path.parent),
     )
     if result.returncode != 0:
         print(f"FAILED (exit {result.returncode})")
-        print("  STDERR:", result.stderr[:2000])
+        # The tail, so a traceback is not hidden behind progress bars
+        print("  STDERR:", result.stderr[-2000:])
         return {}
     checkpoints = parse_checkpoints(result.stdout)
     print(f"OK ({len(checkpoints)} checkpoints)")

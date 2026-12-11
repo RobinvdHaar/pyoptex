@@ -2,14 +2,25 @@
 Module for full factorial design generation.
 """
 
+from collections.abc import Sequence
 from itertools import product
 
 import numpy as np
+import pandas as pd
 
-from .utils import _block_scheme, _blocked_dataframe, _center_points, _levels, _to_dataframe, _validate_factors
+from ...utils.factor import Factor
+from .utils import (
+    _assert_no_mixture,
+    _block_scheme,
+    _blocked_dataframe,
+    _center_points,
+    _levels,
+    _to_dataframe,
+    _validate_factors,
+)
 
 
-def full_factorial(factors, n_levels=2, n_center=0, n_blocks=1):
+def full_factorial(factors: Sequence[Factor], n_levels: int = 2, n_center: int = 0, n_blocks: int = 1) -> pd.DataFrame:
     """
     Generate a full factorial design using all factor levels.
 
@@ -46,6 +57,7 @@ def full_factorial(factors, n_levels=2, n_center=0, n_blocks=1):
         The full factorial design (denormalized).
     """
     _validate_factors(factors)
+    _assert_no_mixture(factors, "full factorial design")
     assert n_levels >= 2, f"n_levels must be at least 2 (got {n_levels})"
     assert n_blocks >= 1, f"n_blocks must be at least 1 (got {n_blocks})"
 

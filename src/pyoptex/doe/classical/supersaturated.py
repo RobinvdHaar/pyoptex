@@ -5,8 +5,13 @@ Construction from Lin (1993), "A new class of supersaturated designs",
 Technometrics 35(1), pp. 28-31.
 """
 
+from collections.abc import Sequence
+
+import pandas as pd
+
+from ...utils.factor import Factor
 from .plackett_burman import _pb_matrix
-from .utils import _levels, _to_dataframe, _two_level_normalized, _validate_factors
+from .utils import _assert_no_mixture, _levels, _to_dataframe, _two_level_normalized, _validate_factors
 
 # Plackett-Burman sizes whose half fractions give valid supersaturated designs.
 # The Sylvester (powers of 2) and doubled (N=40) matrices are excluded: there the
@@ -25,7 +30,7 @@ def _ssd_matrix(N):
     return mat[mat[:, 0] > 0, 1:]
 
 
-def supersaturated(factors):
+def supersaturated(factors: Sequence[Factor]) -> pd.DataFrame:
     """
     Generate a two-level supersaturated screening design.
 
@@ -55,6 +60,7 @@ def supersaturated(factors):
         The supersaturated design (denormalized).
     """
     _validate_factors(factors)
+    _assert_no_mixture(factors, "supersaturated design")
     k = len(factors)
 
     for f in factors:

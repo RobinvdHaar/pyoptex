@@ -31,7 +31,22 @@ providing the information we need.
    ```
 
    This compiles the Cython extensions and installs all development tools
-   (ruff, mypy, pytest, Sphinx, etc.).
+   (ruff, mypy, pytest, pre-commit, Sphinx, etc.).
+
+4. **Install the pre-commit hooks**
+
+   ```bash
+   venv/bin/pre-commit install
+   venv/bin/pre-commit run --all-files  # check all files once
+   ```
+
+   The hooks then run on `git commit`: ruff (lint, with `--fix`),
+   ruff-format and mypy on every commit that changes Python files; the
+   citation version check (the version in `CITATION.cff` against
+   `src/pyoptex/__init__.py`, and `date-released` against the date of the
+   release tag once it exists) only when `src/pyoptex/__init__.py` or
+   `CITATION.cff` is part of the commit. The tests are **not** part of the
+   hooks: run `make test` before pushing.
 
 ## Verification checklist
 
@@ -46,7 +61,8 @@ as Makefile targets (the Makefile uses `venv/bin/` so activation is optional):
 | `make test`       | pytest with reproducible env vars  |
 | `make all`        | lint + typecheck + test            |
 
-Pre-commit hooks run the same checks automatically on `git commit`.
+The pre-commit hooks run the lint, format and type checks automatically on
+`git commit`, but not the tests: run `make test` before pushing.
 
 ## Code style
 
@@ -92,8 +108,21 @@ understand Cython. Key rules:
 ## Version and citation
 
 - The version number lives only in `src/pyoptex/__init__.py`.
-- `CITATION.cff` is kept in sync automatically. After a version bump, run
-  `make sync-citation` and commit the result.
+- `CITATION.cff` is synced with `make sync-citation`; the pre-commit hook
+  only checks that it is in sync. After a version bump, run
+  `make sync-citation` and commit the result. Once the tag `v<version>`
+  exists, its date is authoritative for `date-released`. Before the tag
+  exists (the release is being prepared), pass the release date with
+  `make sync-citation RELEASE_DATE=YYYY-MM-DD`, which the script receives
+  as `--date`; without a tag and without `RELEASE_DATE` the script stops
+  with an error. If the version is already released but its tag is missing
+  locally, run `git fetch --tags` first. A `RELEASE_DATE` that contradicts
+  an existing tag is an error. Without git the tag cannot be looked up, so
+  `RELEASE_DATE` is then required.
+- `make check-citation` checks the version, and `date-released` against the
+  tag or, before tagging, against `make check-citation RELEASE_DATE=YYYY-MM-DD`.
+  Without a tag (or without git) and without `RELEASE_DATE`, it checks only
+  the version.
 
 ## Pull requests
 

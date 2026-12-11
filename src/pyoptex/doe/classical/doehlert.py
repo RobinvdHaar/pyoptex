@@ -7,9 +7,13 @@ ranges as in Ferreira et al. (2004), "Doehlert matrix: a chemometric tool
 for analytical chemistry - review", Talanta 63(4), pp. 1061-1067.
 """
 
-import numpy as np
+from collections.abc import Sequence
 
-from .utils import _to_dataframe, _validate_factors
+import numpy as np
+import pandas as pd
+
+from ...utils.factor import Factor
+from .utils import _assert_no_mixture, _to_dataframe, _validate_factors
 
 
 def _regular_simplex(k):
@@ -25,7 +29,7 @@ def _regular_simplex(k):
     return V
 
 
-def doehlert(factors, n_center=1):
+def doehlert(factors: Sequence[Factor], n_center: int = 1) -> pd.DataFrame:
     """
     Generate a Doehlert (uniform shell) design.
 
@@ -59,8 +63,9 @@ def doehlert(factors, n_center=1):
     assert k >= 2, f"Doehlert designs require at least 2 factors (got {k})"
     assert n_center >= 0, f"n_center must be non-negative (got {n_center})"
 
+    _assert_no_mixture(factors, "Doehlert design")
     for f in factors:
-        assert f.is_continuous and not f.is_mixture, f"Factor {f.name} must be continuous for a Doehlert design"
+        assert f.is_continuous, f"Factor {f.name} must be continuous for a Doehlert design"
 
     V = _regular_simplex(k)
     shell = np.array([V[i] - V[j] for i in range(k + 1) for j in range(k + 1) if i != j], dtype=np.float64)

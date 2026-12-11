@@ -13,11 +13,14 @@ orthogonality (L36b, L54, L64, L64b); these are corrected and documented at
 the arrays concerned.
 """
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
+from ...utils.factor import Factor
 from ._min_aberration import _MA_GENERATORS
-from .utils import BLOCK_COLUMN, _levels, _to_dataframe, _validate_factors
+from .utils import BLOCK_COLUMN, _assert_no_mixture, _levels, _to_dataframe, _validate_factors
 
 # fmt: off
 _L12 = [
@@ -232,7 +235,7 @@ _ARRAYS = {
 }
 
 
-def taguchi(name, factors, columns=None):
+def taguchi(name: str, factors: Sequence[Factor], columns: Sequence[int] | None = None) -> pd.DataFrame:
     """
     Generate a Taguchi orthogonal array design.
 
@@ -300,6 +303,7 @@ def taguchi(name, factors, columns=None):
     """
     assert name in _ARRAYS, f"Unknown array '{name}'. Use one of {list(_ARRAYS)}."
     _validate_factors(factors)
+    _assert_no_mixture(factors, "Taguchi array")
     array = _ARRAYS[name]()
     n_cols = array.shape[1]
 
@@ -412,7 +416,7 @@ def choose_orthogonal_array(factors):
     return name, [free[lv].pop(0) for lv in needed]
 
 
-def crossed_array(inner, outer):
+def crossed_array(inner: pd.DataFrame, outer: pd.DataFrame) -> pd.DataFrame:
     """
     Cross an inner (control) design with an outer (noise) design.
 
