@@ -61,7 +61,7 @@ _TABLE_1 = {
     (3, 1): 4, (3, 2): 5, (3, 3): 5, (3, 4): 7,
 }  # fmt: skip
 
-_VARIANTS = [("vkm", {}), ("mwp", {})]
+_VARIANTS: list[tuple[str, dict[str, float]]] = [("vkm", {}), ("mwp", {})]
 
 
 def _variants(w):

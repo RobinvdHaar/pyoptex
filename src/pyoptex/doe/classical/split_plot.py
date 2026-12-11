@@ -12,11 +12,13 @@ Module for classical split-plot designs:
   Second-Order Split-Plot Designs", Technometrics 49(1), 56-65).
 """
 
+from collections.abc import Sequence
 from itertools import product
 
 import numpy as np
 import pandas as pd
 
+from ...utils.factor import Factor
 from ._split_plot_aberration import _SPLIT_PLOT_GENERATORS
 from .fractional_factorial import fractional_factorial
 from .utils import (
@@ -50,7 +52,9 @@ def _validate_split_plot_factors(wp_factors, sp_factors):
         assert nlev == 2, f"Factor {f.name} must have exactly 2 levels for a two-level split-plot design (has {nlev})"
 
 
-def min_aberration_split_plot_generators(wp_factors, sp_factors, n_runs, n_whole_plots):
+def min_aberration_split_plot_generators(
+    wp_factors: Sequence[Factor], sp_factors: Sequence[Factor], n_runs: int, n_whole_plots: int
+) -> dict[str, list[str]]:
     """
     Generators of the minimum aberration two-level fractional factorial
     split-plot (FFSP) design.
@@ -121,7 +125,9 @@ def min_aberration_split_plot_generators(wp_factors, sp_factors, n_runs, n_whole
     return {name: [base[i] for i in gen] for name, gen in zip(added, gens, strict=True)}
 
 
-def split_plot_fractional_factorial(wp_factors, sp_factors, n_runs, n_whole_plots, n_center=0):
+def split_plot_fractional_factorial(
+    wp_factors: Sequence[Factor], sp_factors: Sequence[Factor], n_runs: int, n_whole_plots: int, n_center: int = 0
+) -> pd.DataFrame:
     """
     Generate a minimum aberration two-level fractional factorial split-plot
     design.
@@ -222,8 +228,13 @@ def _axial_runs(k, a):
 
 
 def split_plot_central_composite(
-    wp_factors, sp_factors, method="mwp", alpha=None, beta=None, n_center_whole_plots=None
-):
+    wp_factors: Sequence[Factor],
+    sp_factors: Sequence[Factor],
+    method: str = "mwp",
+    alpha: float | None = None,
+    beta: float | None = None,
+    n_center_whole_plots: int | None = None,
+) -> pd.DataFrame:
     """
     Generate a central composite design in a split-plot structure with
     equivalent estimation.

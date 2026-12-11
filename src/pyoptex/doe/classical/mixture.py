@@ -172,7 +172,13 @@ def _unique_rows(rows, tol=1e-9):
     return unique
 
 
-def extreme_vertices(factors, last_min=0.0, last_max=1.0, face_centroids=(), overall_centroid=True):
+def extreme_vertices(
+    factors: Sequence[Factor],
+    last_min: float = 0.0,
+    last_max: float = 1.0,
+    face_centroids: Sequence[int] = (),
+    overall_centroid: bool = True,
+) -> pd.DataFrame:
     """
     Generate an extreme vertices design for a mixture with lower and upper
     bounds on the components.
@@ -247,7 +253,7 @@ def extreme_vertices(factors, last_min=0.0, last_max=1.0, face_centroids=(), ove
     rows = list(V)
     for d in face_centroids:
         assert 1 <= d <= q - 2, f"Face dimensions must be between 1 and q - 2 = {q - 2} (got {d})"
-        faces = []
+        faces: list[np.ndarray] = []
         for comps in combinations(range(q), q - 1 - d):
             for choice in product((0, 1), repeat=q - 1 - d):
                 on_face = np.ones(len(V), dtype=bool)

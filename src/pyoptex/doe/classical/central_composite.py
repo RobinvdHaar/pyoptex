@@ -298,7 +298,9 @@ def _second_order_matrix(C):
     return np.column_stack(cols)
 
 
-def add_axial_block(Y, factors, alpha="orthogonal", n_center=None):
+def add_axial_block(
+    Y: pd.DataFrame, factors: Sequence[Factor], alpha: str | float = "orthogonal", n_center: int | None = None
+) -> pd.DataFrame:
     """
     Add an axial block to a two-level factorial, turning it into a central
     composite design.

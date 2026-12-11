@@ -339,7 +339,7 @@ def _column_levels(name):
     return [int(c.max()) + 1 for c in array.T]
 
 
-def choose_orthogonal_array(factors):
+def choose_orthogonal_array(factors: Sequence[Factor]) -> tuple[str, list[int]]:
     """
     Choose the smallest standard orthogonal array for the given factors.
 

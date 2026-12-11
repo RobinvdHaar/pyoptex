@@ -34,7 +34,7 @@ whole-plot factors (B&S p. 66).
 """
 
 # fmt: off
-_SPLIT_PLOT_GENERATORS = {
+_SPLIT_PLOT_GENERATORS: dict[tuple[int, int, int, int], tuple[tuple[int, ...], list[tuple[int, ...]]]] = {
     (1, 2, 4, 2): ((1,), [(0, 1)]),  # 1.2.0.1
     (1, 3, 8, 2): ((0, 1), [(0, 1, 2)]),  # 1.3.0.1
     (2, 2, 8, 4): ((0, 1), [(0, 1, 2)]),  # 2.2.0.1

@@ -2,13 +2,16 @@
 Module for run orders with few level changes, and for counting level changes.
 """
 
+from collections.abc import Sequence
+
 import numpy as np
 import pandas as pd
 
+from ...utils.factor import Factor
 from .utils import BLOCK_COLUMN, _validate_factors
 
 
-def level_changes(Y, factors):
+def level_changes(Y: pd.DataFrame, factors: Sequence[Factor]) -> dict[str, int]:
     """
     Count how often each factor changes level between consecutive runs.
 
@@ -99,7 +102,7 @@ def _regular_fraction_order(idx, levels):
     return np.argsort(rank, kind="stable")
 
 
-def gray_code_order(Y, factors, priority=None):
+def gray_code_order(Y: pd.DataFrame, factors: Sequence[Factor], priority: Sequence[str] | None = None) -> pd.DataFrame:
     """
     Order the runs so that factors change level as rarely as possible.
 
