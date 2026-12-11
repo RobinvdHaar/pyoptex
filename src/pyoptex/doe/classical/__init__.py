@@ -10,10 +10,13 @@ optimizer's own class instead (e.g.
 accept their own factor class; the classical functions accept it as well.
 
 For two-level factors with explicit levels, the levels are taken in the
-order given: the first is the low (-1) level and the second the high (+1)
-level. Listing them high-first (e.g. ``levels=[20, 10]``) therefore gives
-the other half of a fraction (e.g. D = -ABC instead of D = ABC): a valid
-design with the same resolution. This applies to all two-level designs
+order given: the first is coded -1 and the second +1. Listing a factor's
+levels high-first (e.g. ``levels=[20, 10]``) therefore flips the sign of
+its column. For a generator such as ``D = ABC``, count the factors listed
+high-first among A, B, C and D: an odd count gives the other half of the
+fraction (``D = -ABC`` in terms of the levels in increasing order), an
+even count gives the same half. Either way the design has the same
+resolution and aliasing. This applies to all two-level designs
 (full and fractional factorials, Plackett-Burman and supersaturated
 designs, split-plot designs, ...), and so also to their foldovers.
 """
