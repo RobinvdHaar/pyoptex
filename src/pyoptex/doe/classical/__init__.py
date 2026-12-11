@@ -29,6 +29,7 @@ from .foldover import foldover
 from .fractional_factorial import fractional_factorial, min_aberration_generators
 from .latin_hypercube import latin_hypercube
 from .latin_square import latin_square
+from .minimum_point import minimum_point
 from .mixture import extreme_vertices, simplex_centroid, simplex_lattice
 from .plackett_burman import plackett_burman
 from .run_order import gray_code_order, level_changes
