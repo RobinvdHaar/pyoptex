@@ -4,7 +4,7 @@ import pytest
 from scipy.stats import qmc
 
 from pyoptex._seed import set_seed
-from pyoptex.doe.classical import Factor, latin_hypercube
+from pyoptex.doe.classical import Factor, latin_hypercube, sliced_latin_hypercube
 
 
 class TestLatinHypercube:
@@ -85,3 +85,57 @@ class TestLatinHypercube:
         factors = [Factor("A"), Factor("B")]
         with pytest.raises(AssertionError, match="iterations must be at least 1"):
             latin_hypercube(factors, n=5, iterations=0)
+
+
+def _intervals(values, f, k):
+    """The interval, 0 to k - 1, of each value when the range of f is split into k intervals of equal width."""
+    u = (np.asarray(values, dtype=float) - f.min) / (f.max - f.min)
+    return np.clip(np.ceil(u * k).astype(int) - 1, 0, k - 1)
+
+
+class TestSlicedLatinHypercube:
+    @pytest.mark.parametrize(
+        "m, levels, n_continuous",
+        [(3, [2], 2), (4, [3], 3), (2, [2, 3], 2), (5, [3, 2], 3), (1, [2, 2], 3)],
+    )
+    def test_whole_design_and_slices_are_latin_hypercubes(self, m, levels, n_continuous):
+        """
+        In every continuous factor, the whole design has one run in each of its n intervals and every slice one
+        run in each of its m intervals; every level combination of the categorical factors has m runs.
+        """
+        set_seed(42)
+        continuous = [Factor(f"X{j}", min=-5 * j, max=10 + j) for j in range(n_continuous)]
+        categorical = [
+            Factor(f"C{i}", type="categorical", levels=[f"L{k}" for k in range(nlevels)])
+            for i, nlevels in enumerate(levels)
+        ]
+        factors = [continuous[0], *categorical, *continuous[1:]]
+        n = m * int(np.prod(levels))
+        Y = sliced_latin_hypercube(factors, m=m, iterations=5)
+
+        assert list(Y.columns) == [str(f.name) for f in factors]
+        assert len(Y) == n
+        for f in continuous:
+            np.testing.assert_array_equal(np.sort(_intervals(Y[f.name], f, n)), np.arange(n))
+
+        slices = Y.groupby([str(f.name) for f in categorical])
+        assert len(slices) == np.prod(levels)
+        for _, run in slices:
+            assert len(run) == m
+            for f in continuous:
+                np.testing.assert_array_equal(np.sort(_intervals(run[f.name], f, m)), np.arange(m))
+
+    @pytest.mark.parametrize(
+        "factors, message",
+        [
+            ([Factor("A"), Factor("B")], "for continuous factors only, use latin_hypercube"),
+            ([Factor("C", type="categorical", levels=["a", "b"])], "at least one continuous factor"),
+            (
+                [Factor("A", type="mixture"), Factor("C", type="categorical", levels=["a", "b"])],
+                "Mixture factor A cannot be used in a sliced Latin hypercube",
+            ),
+        ],
+    )
+    def test_invalid_factors_raise(self, factors, message):
+        with pytest.raises(AssertionError, match=message):
+            sliced_latin_hypercube(factors, m=3)

@@ -208,6 +208,7 @@ detail.
    * - Exploration, no model assumed
      - Space-filling designs
      - :py:func:`latin_hypercube <pyoptex.doe.classical.latin_hypercube>`,
+       :py:func:`sliced_latin_hypercube <pyoptex.doe.classical.sliced_latin_hypercube>`,
        :py:func:`sobol <pyoptex.doe.classical.sobol>`,
        :py:func:`halton <pyoptex.doe.classical.halton>`,
        :py:func:`uniform <pyoptex.doe.classical.uniform>`
@@ -543,6 +544,11 @@ response can be strongly nonlinear.
   once. It combines the factors by maximizing the minimum distance between
   runs (``'maximin'``) or by minimizing the discrepancy
   (``'discrepancy'``).
+* :py:func:`sliced_latin_hypercube <pyoptex.doe.classical.sliced_latin_hypercube>`
+  handles categorical factors as well: every level combination of the
+  categorical factors gets its own slice of m runs, which is itself a Latin
+  hypercube, while the whole design is a Latin hypercube in the continuous
+  factors (Qian, 2012).
 * :py:func:`sobol <pyoptex.doe.classical.sobol>` and
   :py:func:`halton <pyoptex.doe.classical.halton>` give low-discrepancy
   sequences; the Sobol' sequence works best with a power of 2 runs, the
@@ -550,6 +556,9 @@ response can be strongly nonlinear.
 * :py:func:`uniform <pyoptex.doe.classical.uniform>` gives a uniform
   design in the sense of Fang, with every factor at n equally spaced
   levels.
+
+Apart from the sliced Latin hypercube, the space-filling functions only take
+continuous factors.
 
 Space-filling designs are not intended for fitting a low-order
 polynomial, so their D- and I-efficiency is usually much lower than that of
@@ -811,4 +820,5 @@ References
 * Parker, P. A., Kowalski, S. M. and Vining, G. G. (2007). Construction of balanced equivalent estimation second-order split-plot designs. *Technometrics* 49(1), 56-65.
 * Phadke, M. S. (1989). *Quality Engineering Using Robust Design*. Prentice Hall.
 * Plackett, R. L. and Burman, J. P. (1946). The design of optimum multifactorial experiments. *Biometrika* 33(4), 305-325.
+* Qian, P. Z. G. (2012). Sliced Latin hypercube designs. *Journal of the American Statistical Association* 107(497), 393-399.
 * Vining, G. G., Kowalski, S. M. and Montgomery, D. C. (2005). Response surface designs within a split-plot structure. *Journal of Quality Technology* 37(2), 115-129.

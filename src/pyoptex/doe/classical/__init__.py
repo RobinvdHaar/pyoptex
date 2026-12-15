@@ -30,7 +30,7 @@ from .doehlert import doehlert
 from .factorial import full_factorial
 from .foldover import foldover
 from .fractional_factorial import fractional_factorial, min_aberration_generators
-from .latin_hypercube import latin_hypercube
+from .latin_hypercube import latin_hypercube, sliced_latin_hypercube
 from .latin_square import latin_square
 from .minimum_point import minimum_point
 from .mixture import extreme_vertices, simplex_centroid, simplex_lattice
@@ -73,6 +73,7 @@ __all__ = [
     "randomize",
     "simplex_centroid",
     "simplex_lattice",
+    "sliced_latin_hypercube",
     "sobol",
     "split_plot_central_composite",
     "split_plot_fractional_factorial",
