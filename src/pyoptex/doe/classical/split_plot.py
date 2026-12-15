@@ -73,7 +73,7 @@ def min_aberration_split_plot_generators(
     lexicographically smallest word length pattern of the full design,
     B&S Definition 1), found by exhaustive search for 4 runs up to 3
     factors, 8 runs up to 7 factors, 16 runs up to 15 factors and 32 runs
-    up to 12 factors.  The full factorial (no generators) is always
+    up to 15 factors.  The full factorial (no generators) is always
     available.
 
     The first r1 whole-plot factors and the first r2 subplot factors are
