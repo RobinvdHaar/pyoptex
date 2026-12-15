@@ -6,5 +6,6 @@ Design of experiments
 
    _docs/doe/quickstart
    _docs/doe/customization
+   _docs/doe/save_load
    _docs/doe/example_scenarios
    _docs/doe/performance
