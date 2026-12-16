@@ -1,10 +1,11 @@
 """
 Module for classical mixture design generation (simplex lattice and
 simplex centroid designs, Scheffé 1958, 1963), with lower bounds through
-L-pseudocomponents and optional augmentation with check blends, and
-extreme vertices designs for components with lower and upper bounds
-(McLean and Anderson, 1966) (Cornell, J. A. (2002), "Experiments with
-Mixtures", 3rd ed., Wiley).
+L-pseudocomponents and optional augmentation with check blends, uniform
+mixture designs (Wang and Fang, 1990; Fang et al., 2018), and extreme
+vertices designs for components with lower and upper bounds (McLean and
+Anderson, 1966) (Cornell, J. A. (2002), "Experiments with Mixtures",
+3rd ed., Wiley).
 
 Following the pyoptex convention for mixtures, a mixture of q components
 is specified with q - 1 mixture factors; the last component is implied as
@@ -16,9 +17,10 @@ from itertools import combinations, combinations_with_replacement, product
 
 import numpy as np
 import pandas as pd
+from scipy.stats import qmc
 
 from ...utils.factor import Factor
-from .utils import _to_dataframe, _validate_factors
+from .utils import _qmc_engine, _to_dataframe, _validate_factors
 
 
 def _pseudocomponent_bounds(factors, last_min, design_name):
@@ -39,7 +41,7 @@ def _pseudocomponent_bounds(factors, last_min, design_name):
         assert max(f.levels) >= implied_max - 1e-12, (
             f"Mixture factor {f.name} has maximum {max(f.levels):g}, below its implied maximum {implied_max:g} "
             f"(lower bound {lo:g} + 1 - sum of lower bounds {lower.sum():g}), so the region is not a simplex; "
-            f"constrained mixtures need an optimal design"
+            f"use extreme_vertices or an optimal mixture design"
         )
     return lower, R
 
@@ -161,6 +163,84 @@ def simplex_centroid(factors: Sequence[Factor], last_min: float = 0.0, augment: 
             rows.append(row)
     z = np.array(rows, dtype=np.float64)
     return _to_mixture_dataframe(z, factors, last_min, augment, "simplex centroid design")
+
+
+def _cube_to_simplex(c):
+    """
+    Transform the points c of the unit cube [0, 1]^(s - 1) (an n x (s - 1) array) to the simplex of s
+    components (an n x s array whose rows sum to 1), so that points spread over the cube are spread over the
+    simplex.
+    """
+    # Eq. (2.17) of Wang and Fang (1990) = eq. (8.1.8) of Fang et al. (2018); for s = 3:
+    # z1 = 1 - sqrt(c1), z2 = sqrt(c1) (1 - c2), z3 = sqrt(c1) c2 (eq. 8.2.7)
+    n, d = c.shape
+    s = d + 1
+    roots = c ** (1.0 / (s - 1 - np.arange(d)))  # c_i^(1 / (s - i)) for i = 1, ..., s - 1
+    prods = np.cumprod(np.column_stack([np.ones(n), roots]), axis=1)  # column j: prod_{i < j} c_i^(1 / (s - i))
+    return np.column_stack([prods[:, :-1] * (1 - roots), prods[:, -1]])
+
+
+def uniform_mixture(factors: Sequence[Factor], n: int, last_min: float = 0.0) -> pd.DataFrame:
+    """
+    Generate a uniform mixture design.
+
+    *n* blends spread uniformly over the simplex, instead of on a grid
+    as in a simplex lattice, for any number of runs.  A uniform design
+    on the cube ``[0, 1]^(q - 1)``, with the runs at the centers of *n*
+    strata in every dimension, is transformed to the simplex (Wang and
+    Fang, 1990, eq. 2.17; Algorithm 8.2.1 of Fang et al., 2018).  The
+    cube design comes from a heuristic search for a low centered L2
+    discrepancy, as in
+    :py:func:`uniform <pyoptex.doe.classical.uniform>`.  The
+    transformation is indirect: a more uniform design on the cube does
+    not always give a more uniform design on the simplex (Fang et al.,
+    2018, Example 8.2.2).
+
+    With lower bounds L_i on the components (the minimum of each
+    factor's levels, and *last_min* for the implied last component), the
+    design is built in L-pseudocomponents and transformed to
+    ``x_i = L_i + (1 - sum(L)) z_i`` (Wang and Fang, 1990, Section 4),
+    so that the region is still a simplex.  Upper bounds are not
+    supported: the conditional method of Fang and Yang (2000) is only
+    uniform when an upper bound applies to the last component alone.
+    For constrained regions, use
+    :py:func:`extreme_vertices <pyoptex.doe.classical.extreme_vertices>`
+    or an optimal mixture design.
+
+    The design is drawn from numpy's global random generator, so
+    ``set_seed`` (``from pyoptex import set_seed``) makes it
+    reproducible.
+
+    References: Wang, Y. and Fang, K.-T. (1990). Number theoretic method
+    in applied statistics. *Chinese Annals of Mathematics, Series B*
+    11(1), 51-65.  Fang, K.-T., Liu, M.-Q., Qin, H. and Zhou, Y.-D.
+    (2018). *Theory and Application of Uniform Experimental Designs*.
+    Lecture Notes in Statistics 221, Springer.
+
+    Parameters
+    ----------
+    factors : list(Factor)
+        The first q - 1 mixture components (``type='mixture'``), at
+        least 2.  The last component is implied as one minus the sum of
+        the others and is not part of the design.
+    n : int
+        Number of runs, at least 2.
+    last_min : float
+        Lower bound of the implied last component (default 0).
+
+    Returns
+    -------
+    Y : pd.DataFrame
+        The uniform mixture design with q - 1 columns (denormalized).
+    """
+    q = len(factors) + 1
+    assert q >= 3, f"A uniform mixture design needs at least 2 mixture factors (3 components) (got {len(factors)})"
+    assert n >= 2, f"A uniform mixture design requires at least 2 runs (got {n})"
+
+    # Steps 1-2 of Algorithm 8.2.1: a uniform design on the cube, at the stratum centers (u - 0.5) / n
+    cube = _qmc_engine(qmc.LatinHypercube, q - 1, scramble=False, optimization="random-cd").random(n)
+    # Step 3: the transformation to the simplex, in pseudocomponents
+    return _to_mixture_dataframe(_cube_to_simplex(cube), factors, last_min, False, "uniform mixture design")
 
 
 def _unique_rows(rows, tol=1e-9):

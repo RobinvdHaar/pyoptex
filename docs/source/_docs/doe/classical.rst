@@ -213,9 +213,10 @@ detail.
        :py:func:`halton <pyoptex.doe.classical.halton>`,
        :py:func:`uniform <pyoptex.doe.classical.uniform>`
    * - Mixtures
-     - Simplex lattice and centroid, extreme vertices
+     - Simplex lattice and centroid, uniform mixture, extreme vertices
      - :py:func:`simplex_lattice <pyoptex.doe.classical.simplex_lattice>`,
        :py:func:`simplex_centroid <pyoptex.doe.classical.simplex_centroid>`,
+       :py:func:`uniform_mixture <pyoptex.doe.classical.uniform_mixture>`,
        :py:func:`extreme_vertices <pyoptex.doe.classical.extreme_vertices>`
    * - Hard-to-change factors
      - Split-plot fractional factorial and central composite
@@ -590,6 +591,16 @@ bounds on the components, both designs are built in pseudocomponents.
 ``augment=True`` adds check blends inside the simplex to test the fit of
 the model (Cornell, 2002).
 
+Uniform mixture design
+^^^^^^^^^^^^^^^^^^^^^^
+
+:py:func:`uniform_mixture <pyoptex.doe.classical.uniform_mixture>` spreads n
+points evenly over the simplex instead of on a grid, for any number of runs.
+It transforms a uniform design on the cube to the simplex (Wang and Fang,
+1990; Fang et al., 2018). Lower bounds are handled with pseudocomponents;
+with upper bounds the region is no longer a simplex, and an extreme vertices
+or optimal mixture design is the alternative.
+
 Extreme vertices
 ^^^^^^^^^^^^^^^^
 
@@ -811,6 +822,7 @@ References
 * Box, M. J. and Draper, N. R. (1974). On minimum-point second-order designs. *Technometrics* 16(4), 613-616.
 * Cornell, J. A. (2002). *Experiments with Mixtures*, 3rd ed. Wiley.
 * Doehlert, D. H. (1970). Uniform shell designs. *Journal of the Royal Statistical Society, Series C* 19(3), 231-239.
+* Fang, K.-T., Liu, M.-Q., Qin, H. and Zhou, Y.-D. (2018). *Theory and Application of Uniform Experimental Designs*. Springer.
 * Jones, B. and Nachtsheim, C. J. (2011). A class of three-level designs for definitive screening in the presence of second-order effects. *Journal of Quality Technology* 43(1), 1-15.
 * Jones, B. and Nachtsheim, C. J. (2017). Effective design-based model selection for definitive screening designs. *Technometrics* 59(3), 319-329.
 * Lin, D. K. J. (1993). A new class of supersaturated designs. *Technometrics* 35(1), 28-31.
@@ -822,3 +834,4 @@ References
 * Plackett, R. L. and Burman, J. P. (1946). The design of optimum multifactorial experiments. *Biometrika* 33(4), 305-325.
 * Qian, P. Z. G. (2012). Sliced Latin hypercube designs. *Journal of the American Statistical Association* 107(497), 393-399.
 * Vining, G. G., Kowalski, S. M. and Montgomery, D. C. (2005). Response surface designs within a split-plot structure. *Journal of Quality Technology* 37(2), 115-129.
+* Wang, Y. and Fang, K.-T. (1990). Number theoretic method in applied statistics. *Chinese Annals of Mathematics, Series B* 11(1), 51-65.

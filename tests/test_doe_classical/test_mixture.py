@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from pyoptex._seed import set_seed
 from pyoptex.doe.classical import (
     Factor,
     add_axial_block,
@@ -20,7 +21,9 @@ from pyoptex.doe.classical import (
     simplex_lattice,
     split_plot_central_composite,
     split_plot_fractional_factorial,
+    uniform_mixture,
 )
+from pyoptex.doe.classical.mixture import _cube_to_simplex
 
 
 def _mixture_factors(q):
@@ -145,6 +148,36 @@ class TestAugment:
         X = _full_blend(simplex_centroid(_bounded_factors(), last_min=0.1, augment=True))
         np.testing.assert_allclose(X[-3], _LOWER + 0.6 * np.array([4, 1, 1]) / 6)
         np.testing.assert_allclose(X.sum(axis=1), 1.0)
+
+
+class TestUniformMixture:
+    def test_cube_to_simplex_matches_fang_et_al(self):
+        """The first rows of C1 in Table 8.3 of Fang et al. (2018) and their points P1 on the simplex."""
+        C1 = np.array([[0.045, 0.318], [0.136, 0.773], [0.227, 0.591]])
+        P1 = np.array([[0.787, 0.145, 0.068], [0.631, 0.084, 0.285], [0.523, 0.195, 0.282]])
+        np.testing.assert_allclose(_cube_to_simplex(C1), P1, atol=1e-3)
+
+    def test_lower_bounds(self):
+        """n runs, every component at least its lower bound and the implied last component at most 1."""
+        set_seed(42)
+        X = _full_blend(uniform_mixture(_bounded_factors(), 11, last_min=0.1))
+        assert len(X) == 11
+        assert np.all(X >= _LOWER - 1e-12)
+        assert np.all(X[:, -1] <= 1 + 1e-12)
+
+    @pytest.mark.parametrize(
+        "factors, message",
+        [
+            (
+                [Factor("A", type="mixture"), Factor("B", type="mixture", levels=[0.2, 0.5])],
+                "not a simplex; use extreme_vertices or an optimal mixture design",
+            ),
+            ([Factor("A", type="mixture"), Factor("B")], "must be a mixture factor"),
+        ],
+    )
+    def test_invalid_factors_raise(self, factors, message):
+        with pytest.raises(AssertionError, match=message):
+            uniform_mixture(factors, 5)
 
 
 def _as_set(X, decimals=9):

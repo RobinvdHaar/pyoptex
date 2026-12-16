@@ -33,7 +33,7 @@ from .fractional_factorial import fractional_factorial, min_aberration_generator
 from .latin_hypercube import latin_hypercube, sliced_latin_hypercube
 from .latin_square import latin_square
 from .minimum_point import minimum_point
-from .mixture import extreme_vertices, simplex_centroid, simplex_lattice
+from .mixture import extreme_vertices, simplex_centroid, simplex_lattice, uniform_mixture
 from .plackett_burman import plackett_burman
 from .run_order import gray_code_order, level_changes
 from .space_filling import halton, sobol, uniform
@@ -80,4 +80,5 @@ __all__ = [
     "supersaturated",
     "taguchi",
     "uniform",
+    "uniform_mixture",
 ]
