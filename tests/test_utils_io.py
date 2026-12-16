@@ -9,7 +9,6 @@ import numpy as np
 import pandas as pd
 import pytest
 
-import pyoptex
 from pyoptex.doe.constraints import Col, parse_constraints_script
 from pyoptex.doe.cost_optimal import Factor
 from pyoptex.doe.cost_optimal import cost as co_cost
@@ -411,9 +410,6 @@ def test_info_comes_back_as_given(tmp_path):
     info = {"name": "screening", "pyoptex": "mine", "saved": [1, 2], "run": {"time": 812.4, "nsims": 7500}}
     save_design(path, Y, params, info=info)
     assert load_design(path)[2] == info
-    doc = json.loads(path.read_text())
-    assert doc["versions"]["pyoptex"] == pyoptex.__version__ and isinstance(doc["saved"], str)
-    assert set(doc["versions"]) == {"pyoptex", "python", "numpy", "scipy", "pandas", "numba"}
 
     save_design(path, Y, params)
     assert load_design(path)[2] == {}

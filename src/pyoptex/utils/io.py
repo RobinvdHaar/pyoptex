@@ -278,7 +278,7 @@ def _encode_known(obj, custom):
     # Case 2: a criterion of the registry, with the attributes named after its constructor's parameters;
     # an argument may be a function of the user (a covariate function)
     if type(obj) in _CRITERION_NAMES:
-        names = [p for p in inspect.signature(type(obj)).parameters]
+        names = list(inspect.signature(type(obj)).parameters)
         if not all(hasattr(obj, p) for p in names):
             raise _NotPlain(obj)
         return {
@@ -824,19 +824,18 @@ def save_design(
     # The same check values on the caller's own parameters: the comparison above covers the arrays, not the
     # functions, so a recipe or criterion that rebuilds differently would otherwise store its own values, and
     # loading would agree with them. The criterion is made anew from the caller's arguments, since the
-    # caller's one holds the samples drawn during the search; one that is not pyoptex's is the caller's own
-    # object in the rebuilt parameters as well.
+    # caller's one holds the samples drawn during the search; one saved whole is the caller's own object.
     metric = rebuilt.fn.metric
-    if type(params.fn.metric) in _CRITERION_NAMES:
+    if rebuilt.fn.metric is not params.fn.metric:
         names = inspect.signature(type(params.fn.metric)).parameters
         metric = type(params.fn.metric)(**{p: getattr(params.fn.metric, p) for p in names})
     check = _check_values(module, Yr, rebuilt)
     own = _check_values(module, Yr, params._replace(fn=params.fn._replace(metric=metric)))
-    differences = _compare_checks(own, check)
+    differences = _compare_checks(check, own)
     if differences:
         raise RuntimeError(
-            "The parameters built again from the file evaluate differently: "
-            + "; ".join(differences).replace("the file stores", "the original gives")
+            "params and the parameters built again from the file evaluate differently: "
+            + "; ".join(differences)
             + ". So the file would not load as saved. This is a bug in pyoptex: please report it."
         )
 
