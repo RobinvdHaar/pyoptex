@@ -95,7 +95,9 @@ so that loading does not need it:
 
 The cost functions of pyoptex that are compiled with numba, such as
 :py:func:`parallel_worker_cost <pyoptex.doe.cost_optimal.cost.parallel_worker_cost>`,
-are saved in the same way as your own functions.
+are saved in the same way as your own functions. ``pickle_functions=True`` pickles what it can:
+a function that cannot be pickled, for example one compiled with numba inside another function,
+is saved by name with a warning, and is passed with ``functions=`` when loading.
 
 .. warning::
     Unpickling a function runs code from the file. Only pass ``allow_pickle=True`` for

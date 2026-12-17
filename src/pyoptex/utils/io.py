@@ -148,7 +148,7 @@ class _Custom:
     def encode(self, obj, slot):
         """
         Saves `obj` under case 3, as its name, its source text if there is one,
-        and its pickle if asked for.
+        and its pickle if asked for and it can be pickled.
 
         Parameters
         ----------
@@ -169,6 +169,7 @@ class _Custom:
                 f"Two different functions are named {name!r}, so loading could not tell them apart. "
                 "Give them different names."
             )
+        first = name not in self.objects
         self.objects[name] = obj
 
         try:
@@ -184,7 +185,16 @@ class _Custom:
                 raise ImportError(
                     "pickle_functions=True needs the cloudpickle package: pip install pyoptex[save]"
                 ) from e
-            record["pickle"] = base64.b64encode(cloudpickle.dumps(obj)).decode("ascii")
+            # A function that cannot be pickled is saved by name only, so that a long search still ends with a file
+            try:
+                record["pickle"] = base64.b64encode(cloudpickle.dumps(obj)).decode("ascii")
+            except Exception as e:
+                if first:
+                    warnings.warn(
+                        f"The function {name!r} cannot be pickled ({type(e).__name__}: {e}), so it is saved by "
+                        f"name only: pass it as load_design(..., functions={{{name!r}: ...}}).",
+                        stacklevel=2,
+                    )
         return record
 
 
@@ -764,6 +774,7 @@ def save_design(
     pickle_functions : bool
         Whether to pickle the functions of your own with cloudpickle (``pip install pyoptex[save]``),
         so that loading does not need them. Loading pickled functions runs code from the file.
+        A function that cannot be pickled is saved by name only, with a warning.
 
     Raises
     ------

@@ -341,6 +341,26 @@ def test_pickled_function_needs_allow_pickle(tmp_path):
     assert m == 30 and np.all(c == 3.0)
 
 
+def test_a_function_that_cannot_be_pickled_is_saved_by_name(tmp_path):
+    pytest.importorskip("cloudpickle")
+    samples = (i for i in range(3))
+
+    # Holds a generator, which cannot be pickled
+    @cost_fn(denormalize=False, decoded=False, contains_params=False)
+    def generator_cost(Y):
+        assert samples is not None
+        return [(np.full(len(Y), 3.0), 30, np.arange(len(Y)))]
+
+    Y, params = _cost_optimal_problem(cost=generator_cost)
+    path = tmp_path / "design.json"
+    with pytest.warns(UserWarning, match="'generator_cost' cannot be pickled") as record:
+        save_design(path, Y, params, pickle_functions=True)
+    assert sum("cannot be pickled" in str(w.message) for w in record) == 1
+
+    _, params2, _ = load_design(path, functions={"generator_cost": generator_cost})
+    assert params2.fn.cost is generator_cost
+
+
 def test_a_file_names_only_what_pyoptex_saves(tmp_path):
     Y, params = _cost_optimal_problem()
     path = tmp_path / "design.json"
