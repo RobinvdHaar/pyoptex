@@ -353,12 +353,41 @@ def test_a_function_that_cannot_be_pickled_is_saved_by_name(tmp_path):
 
     Y, params = _cost_optimal_problem(cost=generator_cost)
     path = tmp_path / "design.json"
-    with pytest.warns(UserWarning, match="'generator_cost' cannot be pickled") as record:
+    with pytest.warns(UserWarning, match="generator_cost") as record:
         save_design(path, Y, params, pickle_functions=True)
-    assert sum("cannot be pickled" in str(w.message) for w in record) == 1
+    assert len(record) == 1
 
     _, params2, _ = load_design(path, functions={"generator_cost": generator_cost})
     assert params2.fn.cost is generator_cost
+
+
+def _refuse_to_load():
+    raise TypeError("this pickle does not load")
+
+
+class _UnloadableCost:
+    """A cost function that pickles but does not unpickle, as a class with its own ``__new__`` can."""
+
+    __name__ = "unloadable_cost"
+
+    def __call__(self, Y, params):
+        return [(np.full(len(Y), 3.0), 30, np.arange(len(Y)))]
+
+    def __reduce__(self):
+        return _refuse_to_load, ()
+
+
+def test_a_function_whose_pickle_does_not_load_is_saved_by_name(tmp_path):
+    pytest.importorskip("cloudpickle")
+    cost = _UnloadableCost()
+    Y, params = _cost_optimal_problem(cost=cost)
+    path = tmp_path / "design.json"
+    with pytest.warns(UserWarning, match="unloadable_cost") as record:
+        save_design(path, Y, params, pickle_functions=True)
+    assert len(record) == 1
+
+    _, params2, _ = load_design(path, functions={"unloadable_cost": cost})
+    assert params2.fn.cost is cost
 
 
 def test_a_file_names_only_what_pyoptex_saves(tmp_path):

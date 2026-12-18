@@ -139,16 +139,19 @@ class _Custom:
         Whether to pickle them with cloudpickle.
     objects : dict(str, obj)
         The objects by the name under which they are saved.
+    not_pickled : dict(str, str)
+        The objects saved without a pickle although asked for, with the reason.
     """
 
     def __init__(self, pickle_functions):
         self.pickle_functions = pickle_functions
         self.objects = {}
+        self.not_pickled = {}
 
     def encode(self, obj, slot):
         """
         Saves `obj` under case 3, as its name, its source text if there is one,
-        and its pickle if asked for and it can be pickled.
+        and its pickle if asked for and the pickle loads.
 
         Parameters
         ----------
@@ -169,7 +172,6 @@ class _Custom:
                 f"Two different functions are named {name!r}, so loading could not tell them apart. "
                 "Give them different names."
             )
-        first = name not in self.objects
         self.objects[name] = obj
 
         try:
@@ -178,23 +180,27 @@ class _Custom:
             source = None
         record = {"name": name, "source": source}
 
-        if self.pickle_functions:
-            try:
-                import cloudpickle
-            except ImportError as e:
-                raise ImportError(
-                    "pickle_functions=True needs the cloudpickle package: pip install pyoptex[save]"
-                ) from e
-            # A function that cannot be pickled is saved by name only, so that a long search still ends with a file
-            try:
-                record["pickle"] = base64.b64encode(cloudpickle.dumps(obj)).decode("ascii")
-            except Exception as e:
-                if first:
-                    warnings.warn(
-                        f"The function {name!r} cannot be pickled ({type(e).__name__}: {e}), so it is saved by "
-                        f"name only: pass it as load_design(..., functions={{{name!r}: ...}}).",
-                        stacklevel=2,
-                    )
+        if not self.pickle_functions:
+            return record
+
+        # What cannot be pickled, or whose pickle does not load, is saved by name only, so that a long search
+        # still ends with a file; save_design warns about them
+        try:
+            import cloudpickle
+        except ImportError:
+            self.not_pickled[name] = "cloudpickle is not installed: pip install pyoptex[save]"
+            return record
+        try:
+            pickled = cloudpickle.dumps(obj)
+        except Exception as e:
+            self.not_pickled[name] = f"cannot be pickled: {type(e).__name__}: {e}"
+            return record
+        try:
+            pickle.loads(pickled)
+        except Exception as e:
+            self.not_pickled[name] = f"its pickle does not load: {type(e).__name__}: {e}"
+            return record
+        record["pickle"] = base64.b64encode(pickled).decode("ascii")
         return record
 
 
@@ -369,8 +375,12 @@ class _Resolver:
             try:
                 # Runs code from the file: only with allow_pickle=True, for files the caller trusts
                 return pickle.loads(base64.b64decode(record["pickle"]))
-            except ImportError as e:
-                raise ImportError(f"Unpickling {name!r} needs a package that is not installed: {e}") from e
+            except Exception as e:
+                # A file from another machine or with other versions can still fail here
+                raise ValueError(
+                    f"The function {name!r} could not be unpickled ({type(e).__name__}: {e}). "
+                    f"Pass it as load_design(..., functions={{{name!r}: ...}})."
+                ) from e
         raise ValueError(f"The function {name!r} is not available")  # check() raises first
 
 
@@ -774,7 +784,8 @@ def save_design(
     pickle_functions : bool
         Whether to pickle the functions of your own with cloudpickle (``pip install pyoptex[save]``),
         so that loading does not need them. Loading pickled functions runs code from the file.
-        A function that cannot be pickled is saved by name only, with a warning.
+        A function that cannot be pickled, or whose pickle does not load, is saved by name only,
+        with one warning that lists them.
 
     Raises
     ------
@@ -854,6 +865,14 @@ def save_design(
     text = _dumps(doc) + "\n"
     with open(path, "w", encoding="utf-8") as fh:
         fh.write(text)
+
+    if custom.not_pickled:
+        warnings.warn(
+            "These functions are saved by name only, so pass them as load_design(..., functions={...}): "
+            + ", ".join(f"{name!r} ({reason})" for name, reason in custom.not_pickled.items())
+            + ".",
+            stacklevel=2,
+        )
 
 
 def load_design(
